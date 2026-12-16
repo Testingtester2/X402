@@ -7,3 +7,7 @@ facilitator/config.json
 examples/*/.env
 protocol-conformance/node_modules/
 protocol-conformance/.env
+
+# Shibarium
+shibarium/.env
+.env

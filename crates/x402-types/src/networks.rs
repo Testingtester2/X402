@@ -66,7 +66,7 @@
 //! - Polygon, Polygon Amoy
 //! - Avalanche, Avalanche Fuji
 //! - Sei, Sei Testnet
-//! - XDC, XRPL EVM, Peaq, IoTeX
+//! - XDC, XRPL EVM, Peaq, IoTeX, Shibarium
 //! - Celo, Celo Sepolia
 //! - Radius, Radius Testnet
 //!
@@ -199,6 +199,12 @@ pub static KNOWN_NETWORKS: &[NetworkInfo] = &[
         name: "xdc",
         namespace: "eip155",
         reference: "50",
+    },
+    // Shibarium
+    NetworkInfo {
+        name: "shibarium",
+        namespace: "eip155",
+        reference: "109",
     },
     // XRPL EVM
     NetworkInfo {

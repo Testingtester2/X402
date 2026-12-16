@@ -1,148 +1,111 @@
-# x402-rs
+# x402 facilitator for Shibarium
 
-[![Crates.io](https://img.shields.io/crates/v/x402-types.svg)](https://crates.io/crates/x402-types)
-[![Docs.rs](https://docs.rs/x402-types/badge.svg)](https://docs.rs/x402-types)
-[![GHCR](https://img.shields.io/badge/ghcr.io-x402--facilitator-blue)](https://github.com/orgs/x402-rs/packages/container/package/x402-facilitator)
+Pay-per-request payments on **Shibarium (chain 109)** with the [x402 protocol](https://www.x402.org): an app or API answers `402 Payment Required`, the payer signs once, and this facilitator verifies the payment and settles it on chain. It works for people and AI agents paying in USDC, USDT, DAI, SHIB, TREAT or WBONE.
 
-> A comprehensive Rust toolkit for the [x402 protocol](https://www.x402.org), enabling blockchain payments directly through HTTP using the native `402 Payment Required` status code.
+This is the official **[x402-rs](https://github.com/x402-rs/x402-rs) v2.0.2**, unchanged, plus:
 
-x402-rs is a modular, production-ready implementation of the x402 protocol with support for multiple blockchains (EVM, Solana, Aptos, ..) and protocol versions (V1 and V2).
+- Shibarium registered as a known network (`shibarium` / `eip155:109`), with its bridged USDC (Permit2), so servers built with x402-rs can price routes on Shibarium directly;
+- a ready Shibarium config, `docker-compose.yml`, and this guide.
 
-### Core Crates
+It speaks **x402 v2**, the version in Coinbase's current spec and SDKs, with the `exact` scheme and the **Permit2** transfer method. Upstream's own README is in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md).
 
-| Crate                                                           | Badges                                                                                                                                                                                                                             | Description                                                                                      |
-|-----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| **[`x402-types`](./crates/x402-types)**                         | [![Crates.io](https://img.shields.io/crates/v/x402-types.svg)](https://crates.io/crates/x402-types) [![Docs.rs](https://docs.rs/x402-types/badge.svg)](https://docs.rs/x402-types)                                                 | Core protocol types, facilitator traits, and utilities. Foundation for all x402 implementations. |
-| **[`x402-axum`](./crates/x402-axum)**                           | [![Crates.io](https://img.shields.io/crates/v/x402-axum.svg)](https://crates.io/crates/x402-axum) [![Docs.rs](https://docs.rs/x402-axum/badge.svg)](https://docs.rs/x402-axum)                                                     | Axum middleware for protecting routes with x402 payments.                                        |
-| **[`x402-reqwest`](./crates/x402-reqwest)**                     | [![Crates.io](https://img.shields.io/crates/v/x402-reqwest.svg)](https://crates.io/crates/x402-reqwest) [![Docs.rs](https://docs.rs/x402-reqwest/badge.svg)](https://docs.rs/x402-reqwest)                                         | Reqwest middleware for transparent x402 payment handling.                                        |
-| **[`x402-facilitator-local`](./crates/x402-facilitator-local)** | [![Crates.io](https://img.shields.io/crates/v/x402-facilitator-local.svg)](https://crates.io/crates/x402-facilitator-local) [![Docs.rs](https://docs.rs/x402-facilitator-local/badge.svg)](https://docs.rs/x402-facilitator-local) | Local facilitator implementation for payment verification and settlement.                        |
+Public instance (being set up): `https://scan.shibfun.app/x402` · Status page: [shibwatch.shibfun.app/x402](https://shibwatch.shibfun.app/x402)
 
-### Blockchain Support
+## Run it
 
-| Crate                                                        | Badges                                                                                                                                                                                                         | Description                                               |
-|--------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
-| **[`x402-chain-eip155`](./crates/chains/x402-chain-eip155)** | [![Crates.io](https://img.shields.io/crates/v/x402-chain-eip155.svg)](https://crates.io/crates/x402-chain-eip155) [![Docs.rs](https://docs.rs/x402-chain-eip155/badge.svg)](https://docs.rs/x402-chain-eip155) | EVM/EIP-155 chain support (Ethereum, Base, Polygon, etc.) |
-| **[`x402-chain-solana`](./crates/chains/x402-chain-solana)** | [![Crates.io](https://img.shields.io/crates/v/x402-chain-solana.svg)](https://crates.io/crates/x402-chain-solana) [![Docs.rs](https://docs.rs/x402-chain-solana/badge.svg)](https://docs.rs/x402-chain-solana) | Solana blockchain support                                 |
-| **[`x402-chain-aptos`](./crates/chains/x402-chain-aptos)**   | ⚠️ Git-only                                                                                                                                                                                                    | Aptos blockchain support (requires git dependency)        |
+You need Docker (or Rust 1.85+) and a fresh wallet with a little BONE for gas.
 
-### Deployment
-
-| Crate                                   | Description                                                             |
-|-----------------------------------------|-------------------------------------------------------------------------|
-| **[`x402-facilitator`](./facilitator)** | Production-ready facilitator server binary (not published to crates.io) |
-
-## About x402
-
-The [x402 protocol](https://www.x402.org) is a proposed standard for making blockchain payments directly through HTTP using the native `402 Payment Required` status code.
-
-**How it works:**
-1. **Server** declares payment requirements for specific routes
-2. **Client** sends cryptographically signed payment payloads
-3. **Facilitator** verifies and settles payments on-chain
-
-This enables seamless pay-per-use transactions without requiring clients to manage blockchain interactions directly.
-
-## Quick Start
-
-### Protect Routes (Server)
-
-Use `x402-axum` to gate your routes behind on-chain payments:
-
-```rust
-use alloy_primitives::address;
-use axum::{Router, routing::get};
-use x402_axum::X402Middleware;
-use x402_chain_eip155::V2Eip155Exact;
-use x402_types::networks::USDC;
-
-let x402 = X402Middleware::new("http://facilitator.example.com");
-
-let app = Router::new().route(
-    "/paid-content",
-    get(handler).layer(
-        x402.with_price_tag(V2Eip155Exact::price_tag(
-            address!("0xYourAddress"),
-            USDC::base_sepolia().amount(10u64),
-        ))
-    ),
-);
+```bash
+git clone https://github.com/Testingtester2/X402
+cd X402
+cp shibarium/.env.example shibarium/.env   # put a NEW private key in it, made only for this
+docker compose up -d --build
+curl -s localhost:8080/supported
 ```
 
-See [`x402-axum` documentation](./crates/x402-axum/README.md) for more details.
-
-### Send Payments (Client)
-
-Use `x402-reqwest` to automatically handle x402 payments:
-
-```rust
-use x402_reqwest::{ReqwestWithPayments, ReqwestWithPaymentsBuild, X402Client};
-use x402_chain_eip155::V2Eip155ExactClient;
-use alloy_signer_local::PrivateKeySigner;
-use std::sync::Arc;
-use reqwest::Client;
-
-let signer: Arc<PrivateKeySigner> = Arc::new("0x...".parse()?);
-
-let x402_client = X402Client::new()
-    .register(V2Eip155ExactClient::new(signer));
-
-let client = Client::new()
-    .with_payments(x402_client)
-    .build();
-
-let res = client
-    .get("https://example.com/protected")
-    .send()
-    .await?;
+```json
+{"kinds":[{"x402Version":2,"scheme":"exact","network":"eip155:109","extra":{}}],
+ "extensions":[],"signers":{"eip155:109":["0xYourGasWallet"]}}
 ```
 
-See [`x402-reqwest` documentation](./crates/x402-reqwest/README.md) for more details.
+From source instead: `cargo run --release -p x402-facilitator -- --config shibarium/config.json` with `FACILITATOR_PRIVATE_KEY` in the environment.
 
-## Run a Facilitator
+**The gas wallet** (`FACILITATOR_PRIVATE_KEY`) sends every settlement, so it needs BONE. It never holds the tokens being paid; they go straight from payer to recipient. Use a key made for this alone, keep it out of git, and top it up as payments come in. Several keys can be listed under `signers`.
 
-### Docker
+**Exposing it publicly:** put it behind a reverse proxy with TLS, allow `POST /verify` and `POST /settle` with a small body limit (16 KB) and a strict per-IP rate limit, and `GET /supported` and `/health` more loosely. Settle simulates every payment before sending, so invalid ones cost no gas.
 
-Prebuilt Docker images are available at [GitHub Container Registry](https://github.com/orgs/x402-rs/packages/container/package/x402-facilitator):
+## How a payment works
 
-```shell
-docker run -v $(pwd)/config.json:/app/config.json -p 8080:8080 ghcr.io/x402-rs/x402-facilitator
+1. **Ask.** The server answers `402` with what it wants:
+
+   ```json
+   {
+     "x402Version": 2,
+     "resource": { "url": "https://your.app/api/report" },
+     "accepts": [{
+       "scheme": "exact",
+       "network": "eip155:109",
+       "asset": "0xf010f12dcA0b96D2d6685bf4dB3dbB4Ad500B6Ad",
+       "amount": "10000",
+       "payTo": "0xYourPayoutAddress",
+       "maxTimeoutSeconds": 60,
+       "extra": { "assetTransferMethod": "permit2" }
+     }]
+   }
+   ```
+
+2. **Sign.** The payer signs a Permit2 `PermitWitnessTransferFrom` (spender: the x402 proxy, witness: `to` and `validAfter`). No gas.
+3. **Verify.** The server sends the signed payload to `POST /verify`. The facilitator checks the recipient, token, amount, network, timing, balance, Permit2 allowance and signature, and simulates the transfer.
+4. **Settle.** After serving the request, the server calls `POST /settle`. The facilitator sends `x402ExactPermit2Proxy.settle`, which pays exactly the recipient the payer signed for.
+
+Coinbase's x402 SDKs (`@x402/*`, Python, Go) do steps 1, 2 and the server side for you.
+
+### One-time setup for payers
+
+Permit2 needs one `approve` per token before the first payment:
+
+```
+TOKEN.approve(0x000000000022D473030F116dDEE9F6B43aC78BA3, <amount or max>)
 ```
 
-### Build Your Own
+After that every payment is a signature only. ShibWatch has a button for it: [shibwatch.shibfun.app/x402](https://shibwatch.shibfun.app/x402).
 
-For custom facilitator implementations, see the [Build Your Own Facilitator](./docs/build-your-own-facilitator.md) guide.
+**Native BONE can't be paid directly** (it's the gas token, with no `allowance`); wrap it to WBONE first, as with ETH and WETH.
 
-For full facilitator configuration and deployment details, see the [`x402-facilitator` README](./facilitator/README.md).
+## Shibarium contracts
 
-## Roadmap
+All at their canonical cross-chain addresses:
 
-| Milestone                           | Description                                                                                              |   Status   |
-|:------------------------------------|:---------------------------------------------------------------------------------------------------------|:----------:|
-| Facilitator for Base USDC           | Payment verification and settlement service, enabling real-time pay-per-use transactions for Base chain. | ✅ Complete |
-| Metrics and Tracing                 | Expose OpenTelemetry metrics and structured tracing for observability, monitoring, and debugging         | ✅ Complete |
-| Server Middleware                   | Provide ready-to-use integration for Rust web frameworks such as axum and tower.                         | ✅ Complete |
-| Client Library                      | Provide a lightweight Rust library for initiating and managing x402 payment flows from Rust clients.     | ✅ Complete |
-| Solana Support                      | Support Solana chain.                                                                                    | ✅ Complete |
-| Protocol v2 Support                 | Support x402 protocol version 2 with improved payload structure.                                         | ✅ Complete |
-| Multiple chains and multiple tokens | Support various tokens and EVM compatible chains.                                                        | ✅ Complete |
-| Axum Middleware v2 Support          | Full x402 protocol v2 support in x402-axum with multi-chain, multi-scheme architecture.                  | ✅ Complete |
-| Reqwest Client v2 Support           | Full x402 protocol v2 support in x402-reqwest with multi-chain, multi-scheme architecture.               | ✅ Complete |
-| Build your own facilitator hooks    | Pre/post hooks for analytics, access control, and auditability.                                          | 🔜 Planned |
-| Bazaar Extension                    | Marketplace integration for discovering and purchasing x402-protected resources.                         | 🔜 Planned |
-| Gasless Approval Flow               | Support for Permit2 and ERC20 approvals to enable gasless payment authorization.                         | 🔜 Planned |
-| Upto Scheme                         | Payment scheme supporting "up to" amount payments with flexible pricing.                                 | 🔜 Planned |
-| Deferred Scheme                     | Payment scheme supporting deferred settlement and payment scheduling.                                    | 🔜 Planned |
+| Contract | Address |
+|---|---|
+| Permit2 (Uniswap) | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
+| x402ExactPermit2Proxy | `0x402085c248EeA27D92E8b30b2C58ed07f9E20001` |
+| EIP-6492 signature validator | `0xdAcD51A54883eb67D95FAEb2BBfdC4a9a6BD2a3B` |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` |
 
-## Related Resources
+The proxy's bytecode is identical to Coinbase's on Base. Permit2 differs only by its chain ID and cached domain separator, as on every chain.
 
-* [x402 Protocol Documentation](https://x402.org)
-* [x402 Overview by Coinbase](https://docs.cdp.coinbase.com/x402/docs/overview)
-* [Facilitator Documentation by Coinbase](https://docs.cdp.coinbase.com/x402/docs/facilitator)
+## Payment tokens
 
-## Contributions and Feedback
+Any standard ERC-20 works through Permit2. Known good on Shibarium:
 
-Feel free to open issues or pull requests to improve x402 support in the Rust ecosystem.
+| Token | Address | Decimals |
+|---|---|---|
+| USDC | `0xf010f12dcA0b96D2d6685bf4dB3dbB4Ad500B6Ad` | 6 |
+| USDT | `0xaB082b8ad96c7f47ED70ED971Ce2116469954cFB` | 6 |
+| DAI | `0x0726959d22361B79e4D50A5D157b044A83eC870d` | 18 |
+| SHIB | `0x495eea66B0f8b636D441dC6a98d8F5C3D455C4c0` | 18 |
+| TREAT | `0x506d8d2d9c715Eb34F514cc3EF48C7aBD19e2bc7` | 18 |
+| WBONE | `0xC76F4c819D820369Fb2d7C1531aB3Bb18e6fE8d8` | 18 |
+
+## Tested on Shibarium
+
+With real Coinbase-format Permit2 signatures, `/verify` rejects a swapped token, a changed recipient (in the signature or after signing), an underpayment and a wrong network, each with its own reason, and returns `insufficient_funds` / `permit2_allowance_required` for a payer who hasn't funded or approved. Unit tests: `cargo test -p x402-types -p x402-chain-eip155`.
+
+## Staying current
+
+This tree is upstream `x402-rs` at commit `e75adda` (v2.0.2). The Shibarium additions are small (`crates/x402-types/src/networks.rs`, `crates/chains/x402-chain-eip155/src/networks.rs`, `shibarium/`, `docker-compose.yml`, this README), so moving to a newer upstream release is a copy plus those files.
 
 ## License
 
-[Apache-2.0](LICENSE)
+Apache-2.0, as upstream. See [LICENSE](LICENSE).

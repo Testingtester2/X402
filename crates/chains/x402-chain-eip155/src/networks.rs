@@ -75,6 +75,9 @@ pub trait KnownNetworkEip155<A> {
 
     /// Returns the instance for Celo testnet (eip155:11142220)
     fn celo_sepolia() -> A;
+
+    /// Returns the instance for Shibarium mainnet (eip155:109)
+    fn shibarium() -> A;
 }
 
 /// Trait providing SBC deployments on EIP-155 networks where SBC is a known payment asset.
@@ -151,6 +154,10 @@ impl KnownNetworkEip155<ChainId> for ChainId {
 
     fn celo_sepolia() -> ChainId {
         ChainId::new("eip155", "11142220")
+    }
+
+    fn shibarium() -> ChainId {
+        ChainId::new("eip155", "109")
     }
 }
 
@@ -319,6 +326,19 @@ impl KnownNetworkEip155<Eip155TokenDeployment> for USDC {
             transfer_method: AssetTransferMethod::Eip3009 {
                 name: "USDC".into(),
                 version: "2".into(),
+            },
+        }
+    }
+    /// Bridged USDC on Shibarium. It has no EIP-3009 or EIP-2612, so payments go
+    /// through Permit2 and the x402ExactPermit2Proxy; payers approve Permit2 once.
+    fn shibarium() -> Eip155TokenDeployment {
+        Eip155TokenDeployment {
+            chain_reference: Eip155ChainReference::new(109),
+            address: alloy_primitives::address!("0xf010f12dcA0b96D2d6685bf4dB3dbB4Ad500B6Ad"),
+            decimals: 6,
+            transfer_method: AssetTransferMethod::Permit2 {
+                name: "USD Coin".into(),
+                version: "1".into(),
             },
         }
     }
