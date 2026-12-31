@@ -8,14 +8,14 @@
 //   node --env-file=shibarium/.env shibarium/deploy-contracts.mjs          dry run, sends nothing
 //   node --env-file=shibarium/.env shibarium/deploy-contracts.mjs --send   deploys what is missing
 //
-// Uses FACILITATOR_PRIVATE_KEY and the RPCs in config.multichain.json.
+// Uses FACILITATOR_PRIVATE_KEY and the RPCs in config.all.json.
 import { readFileSync } from "node:fs";
 import { createPublicClient, createWalletClient, formatEther, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const contracts = read("contracts.json");
-const { chains } = read(process.env.CONFIG ?? "config.multichain.json");
+const { chains } = read(process.env.CONFIG ?? "config.all.json");
 const send = process.argv.includes("--send");
 const account = privateKeyToAccount(process.env.FACILITATOR_PRIVATE_KEY);
 console.log(`sender ${account.address}${send ? "" : " (dry run)"}`);

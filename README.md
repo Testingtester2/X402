@@ -101,7 +101,7 @@ Any standard ERC-20 works through Permit2. Known good on Shibarium:
 
 ## All Shib chains
 
-`shibarium/config.multichain.json` settles SHIB and BONE on 13 EVM chains, plus TREAT on Ethereum and Shibarium, and SHIB on Solana. The addresses are the ones in Chainlink's CCIP directory.
+`shibarium/config.multichain.json` settles SHIB and BONE on the 8 chains that already have the x402 contracts: Shibarium, Ethereum, Base, Arbitrum, BNB Chain, Polygon, Avalanche and Celo, plus TREAT on Ethereum and Shibarium. `shibarium/config.all.json` adds Optimism, Gnosis, Mantle, Linea, Scroll and Solana, which need the extra steps below. The addresses are the ones in Chainlink's CCIP directory.
 
 | Chain | Network | SHIB | BONE |
 |---|---|---|---|
@@ -126,10 +126,11 @@ TREAT on Ethereum is `0xa02C49Da76A085e4E1EE60A6b920dDbC8db599F4`.
 
 **To run it:**
 
-1. Put `FACILITATOR_PRIVATE_KEY` (one key, used on every EVM chain) and `SOLANA_FACILITATOR_KEY` (base58, 64 bytes) in `shibarium/.env`. No Solana? Remove its chain and scheme from the config.
+1. Put `FACILITATOR_PRIVATE_KEY` (one key, used on every EVM chain) in `shibarium/.env`.
 2. Send that wallet a little gas on each chain. Keep the balances small: they are the most a flood of settlements could ever spend.
-3. Optimism, Gnosis, Mantle, Linea and Scroll are missing one or both x402 contracts. `shibarium/deploy-contracts.mjs` deploys them at the usual addresses (dry run by default).
-4. Mount `config.multichain.json` instead of `config.json`, and build with the `chain-eip155` and `chain-solana` features.
+3. Mount `config.multichain.json` instead of `config.json`.
+
+For `config.all.json`, also deploy the missing contracts on Optimism, Gnosis, Mantle, Linea and Scroll with `shibarium/deploy-contracts.mjs` (dry run by default), set `SOLANA_FACILITATOR_KEY` (base58, 64 bytes), and build with the `chain-solana` feature.
 
 A chain whose contracts are missing or whose RPC is down is logged and left out of `/supported`; restart to pick it up.
 

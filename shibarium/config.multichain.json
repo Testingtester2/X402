@@ -30,20 +30,6 @@
       "receipt_timeout_secs": 60,
       "max_tx_fee_gwei": 2000000
     },
-    "eip155:10": {
-      "eip1559": true,
-      "signers": [
-        "$FACILITATOR_PRIVATE_KEY"
-      ],
-      "rpc": [
-        {
-          "http": "https://optimism-rpc.publicnode.com",
-          "rate_limit": 20
-        }
-      ],
-      "receipt_timeout_secs": 60,
-      "max_tx_fee_gwei": 200000
-    },
     "eip155:56": {
       "eip1559": true,
       "signers": [
@@ -58,20 +44,6 @@
       "receipt_timeout_secs": 60,
       "max_tx_fee_gwei": 500000
     },
-    "eip155:100": {
-      "eip1559": true,
-      "signers": [
-        "$FACILITATOR_PRIVATE_KEY"
-      ],
-      "rpc": [
-        {
-          "http": "https://gnosis-rpc.publicnode.com",
-          "rate_limit": 20
-        }
-      ],
-      "receipt_timeout_secs": 60,
-      "max_tx_fee_gwei": 20000000
-    },
     "eip155:137": {
       "eip1559": true,
       "signers": [
@@ -85,20 +57,6 @@
       ],
       "receipt_timeout_secs": 60,
       "max_tx_fee_gwei": 1000000000
-    },
-    "eip155:5000": {
-      "eip1559": true,
-      "signers": [
-        "$FACILITATOR_PRIVATE_KEY"
-      ],
-      "rpc": [
-        {
-          "http": "https://mantle-rpc.publicnode.com",
-          "rate_limit": 20
-        }
-      ],
-      "receipt_timeout_secs": 60,
-      "max_tx_fee_gwei": 500000000
     },
     "eip155:8453": {
       "eip1559": true,
@@ -155,40 +113,6 @@
       ],
       "receipt_timeout_secs": 60,
       "max_tx_fee_gwei": 50000000
-    },
-    "eip155:59144": {
-      "eip1559": true,
-      "signers": [
-        "$FACILITATOR_PRIVATE_KEY"
-      ],
-      "rpc": [
-        {
-          "http": "https://linea-rpc.publicnode.com",
-          "rate_limit": 20
-        }
-      ],
-      "receipt_timeout_secs": 60,
-      "max_tx_fee_gwei": 200000
-    },
-    "eip155:534352": {
-      "eip1559": true,
-      "signers": [
-        "$FACILITATOR_PRIVATE_KEY"
-      ],
-      "rpc": [
-        {
-          "http": "https://scroll-rpc.publicnode.com",
-          "rate_limit": 20
-        }
-      ],
-      "receipt_timeout_secs": 60,
-      "max_tx_fee_gwei": 200000
-    },
-    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
-      "signer": "$SOLANA_FACILITATOR_KEY",
-      "rpc": "https://solana-rpc.publicnode.com",
-      "max_compute_unit_limit": 200000,
-      "max_compute_unit_price": 1000000
     }
   },
   "schemes": [
@@ -209,16 +133,6 @@
     },
     {
       "id": "v2-eip155-exact",
-      "chains": "eip155:10",
-      "config": {
-        "allowed_assets": [
-          "0x72cc27124EA2d36AC13D502C7EBdF28cEF90c31c",
-          "0x4A7961249E49642474f9161f245Fc52D59F14113"
-        ]
-      }
-    },
-    {
-      "id": "v2-eip155-exact",
       "chains": "eip155:56",
       "config": {
         "allowed_assets": [
@@ -229,31 +143,11 @@
     },
     {
       "id": "v2-eip155-exact",
-      "chains": "eip155:100",
-      "config": {
-        "allowed_assets": [
-          "0xAE2e513aC868D27Bf8d697d165bB2e91C1AEA0F0",
-          "0x50E23d57309C61eab3D3d1EfE5DC02A36f945027"
-        ]
-      }
-    },
-    {
-      "id": "v2-eip155-exact",
       "chains": "eip155:137",
       "config": {
         "allowed_assets": [
           "0x7627D9C9b045A26672D57741C896B2A48844168D",
           "0x56357929B7d7720ac19ad55c923E85EdAC4Fc5D3"
-        ]
-      }
-    },
-    {
-      "id": "v2-eip155-exact",
-      "chains": "eip155:5000",
-      "config": {
-        "allowed_assets": [
-          "0x4d8E5D0c79B02A37074025B4C10854df01f33a3F",
-          "0x79a7d4EF9870474F18A88524Bf2349393B0C2e03"
         ]
       }
     },
@@ -294,35 +188,6 @@
         "allowed_assets": [
           "0x2f643d728926C20269f0A04931dd7b4b6B650204",
           "0xec0CA5d2F362A826fa8F53C89A5Ce1C17CD604fa"
-        ]
-      }
-    },
-    {
-      "id": "v2-eip155-exact",
-      "chains": "eip155:59144",
-      "config": {
-        "allowed_assets": [
-          "0xC52F506591eb89c04620D47B895d5f951efAd4b4",
-          "0xDd2D32Fea6e166fA53DEe5c1584456c0e8A889f5"
-        ]
-      }
-    },
-    {
-      "id": "v2-eip155-exact",
-      "chains": "eip155:534352",
-      "config": {
-        "allowed_assets": [
-          "0x6F7408DAc37a36cD35B5c3Bc2829f60C30E83315",
-          "0x010c6F656E06f12BB3b115FCBC9ca282654795D2"
-        ]
-      }
-    },
-    {
-      "id": "v2-solana-exact",
-      "chains": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-      "config": {
-        "allowedAssets": [
-          "shib5gSoVKPjwkXrxRk7SbQFzb2R9rQB3TgQWYX4RwW"
         ]
       }
     }
