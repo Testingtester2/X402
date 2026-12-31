@@ -6,7 +6,7 @@ services:
     command: ["--config", "/config/config.json"]
     env_file: shibarium/.env
     volumes:
-      - ./shibarium/config.json:/config/config.json:ro
+      - ./shibarium/${CONFIG:-config.json}:/config/config.json:ro
     ports:
       - "127.0.0.1:8080:8080"
     restart: unless-stopped

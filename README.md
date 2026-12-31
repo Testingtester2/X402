@@ -10,11 +10,11 @@ This is the official **[x402-rs](https://github.com/x402-rs/x402-rs) v2.0.2**, p
 
 It speaks **x402 v2**, the version in Coinbase's current spec and SDKs, with the `exact` scheme and the **Permit2** transfer method. Upstream's own README is in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md).
 
-Public instance (being set up): `https://scan.shibfun.app/x402` · Status page: [shibwatch.shibfun.app/x402](https://shibwatch.shibfun.app/x402)
+Public instance, Shibarium only: `https://scan.shibfun.app/x402`. For the other chains, [run your own](#all-shib-chains). · Status page: [shibwatch.shibfun.app/x402](https://shibwatch.shibfun.app/x402)
 
 ## Run it
 
-You need Docker (or Rust 1.85+) and a fresh wallet with a little BONE for gas.
+You need Docker (or Rust 1.93+) and a fresh wallet with a little BONE for gas.
 
 ```bash
 git clone https://github.com/Testingtester2/X402
@@ -124,11 +124,15 @@ TREAT on Ethereum is `0xa02C49Da76A085e4E1EE60A6b920dDbC8db599F4`.
 
 **The recipient gets 99% on the CCIP chains.** Outside Ethereum and Shibarium, the SHIB and BONE contracts themselves send 1% of every transfer to the token's treasury. A 25 SHIB payment delivers 24.75. That is the token, not x402 or this facilitator. Ask for 1% more if you need an exact amount.
 
-**To run it:**
+**To run it**, with your own wallet paying the gas:
 
-1. Put `FACILITATOR_PRIVATE_KEY` (one key, used on every EVM chain) in `shibarium/.env`.
-2. Send that wallet a little gas on each chain. Keep the balances small: they are the most a flood of settlements could ever spend.
-3. Mount `config.multichain.json` instead of `config.json`.
+```bash
+cp shibarium/.env.example shibarium/.env   # put a NEW private key in it, made only for this
+CONFIG=config.multichain.json docker compose up -d --build
+curl -s localhost:8080/supported
+```
+
+The same key is used on every EVM chain. Send its address a little gas on each chain you want; without gas a chain is listed but can't settle. Keep the balances small: they are the most a flood of settlements could ever spend. To drop a chain, remove its entries under `chains` and `schemes`.
 
 For `config.all.json`, also deploy the missing contracts on Optimism, Gnosis, Mantle, Linea and Scroll with `shibarium/deploy-contracts.mjs` (dry run by default), set `SOLANA_FACILITATOR_KEY` (base58, 64 bytes), and build with the `chain-solana` feature.
 
