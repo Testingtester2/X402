@@ -50,6 +50,13 @@ impl Eip155ChainConfig {
         self.inner.receipt_timeout_secs
     }
 
+    /// Returns the highest fee one transaction may cost, in wei, if capped.
+    pub fn max_tx_fee_wei(&self) -> Option<u128> {
+        self.inner
+            .max_tx_fee_gwei
+            .map(|gwei| u128::from(gwei) * 1_000_000_000)
+    }
+
     /// Returns the signer configuration for this chain.
     pub fn signers(&self) -> &Eip155SignersConfig {
         &self.inner.signers
@@ -83,6 +90,11 @@ pub struct Eip155ChainConfigInner {
     /// How long to wait till the transaction receipt is available (optional)
     #[serde(default = "eip155_chain_config::default_receipt_timeout_secs")]
     pub receipt_timeout_secs: u64,
+    /// Refuse to send a transaction whose estimated fee (gas limit x gas price) is above
+    /// this many gwei of the native token (optional). Caps what one settlement can cost
+    /// when gas spikes or a payload is built to burn gas. L2 data fees are not included.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tx_fee_gwei: Option<u64>,
 }
 
 mod eip155_chain_config {

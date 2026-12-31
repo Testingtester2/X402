@@ -77,6 +77,7 @@ pub struct Eip155ChainProvider {
     eip1559: bool,
     flashblocks: bool,
     receipt_timeout_secs: u64,
+    max_tx_fee_wei: Option<u128>,
     inner: InnerProvider,
     /// Available signer addresses for round-robin selection.
     signer_addresses: Arc<Vec<Address>>,
@@ -206,6 +207,7 @@ impl FromConfig<Eip155ChainConfig> for Eip155ChainProvider {
             eip1559: config.eip1559(),
             flashblocks: config.flashblocks(),
             receipt_timeout_secs: config.receipt_timeout_secs(),
+            max_tx_fee_wei: config.max_tx_fee_wei(),
             inner,
             signer_addresses,
             signer_cursor,
@@ -294,6 +296,16 @@ impl Eip155MetaTransactionProvider for Eip155ChainProvider {
             };
             let gas_limit = self.inner.estimate_gas(txr.clone()).block(block_id).await?;
             txr.set_gas_limit(gas_limit)
+        }
+
+        if let Some(max_fee) = self.max_tx_fee_wei {
+            let gas_price = self.inner.get_gas_price().await?;
+            let fee = gas_price.saturating_mul(u128::from(txr.gas.unwrap_or(u64::MAX)));
+            if fee > max_fee {
+                return Err(MetaTransactionSendError::Custom(format!(
+                    "Settlement fee {fee} wei is above this facilitator's limit of {max_fee} wei"
+                )));
+            }
         }
 
         // Send transaction with error handling for nonce reset

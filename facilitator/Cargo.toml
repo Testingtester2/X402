@@ -43,6 +43,7 @@ serde = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true, optional = true }
 async-trait = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 axum = { workspace = true }
 tower-http = { workspace = true }
 rustls = { version = "0.23", features = ["ring"] }

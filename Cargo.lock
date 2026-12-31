@@ -13933,6 +13933,7 @@ dependencies = [
  "async-trait",
  "axum 0.8.9",
  "dotenvy",
+ "futures-util",
  "rustls",
  "serde",
  "serde_json",

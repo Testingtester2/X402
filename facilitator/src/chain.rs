@@ -39,6 +39,7 @@ use std::collections::HashMap;
     feature = "chain-solana"
 ))]
 use std::sync::Arc;
+use std::time::Duration;
 #[cfg(feature = "chain-aptos")]
 use x402_chain_aptos::chain as aptos;
 #[cfg(feature = "chain-eip155")]
@@ -164,11 +165,35 @@ impl ChainProviderOps for ChainProvider {
 #[async_trait::async_trait]
 impl FromConfig<ChainsConfig> for ChainRegistry<ChainProvider> {
     async fn from_config(chains: &ChainsConfig) -> Result<Self, Box<dyn std::error::Error>> {
+        // One unreachable chain must not take the others down: it is logged, left out of
+        // `/supported`, and picked up again on the next start.
         let mut providers = HashMap::new();
-        for chain in chains.iter() {
-            let chain_provider = ChainProvider::from_config(chain).await?;
+        let loaded = futures_util::future::join_all(chains.iter().map(connect)).await;
+        for chain_provider in loaded.into_iter().flatten() {
             providers.insert(chain_provider.chain_id(), chain_provider);
+        }
+        if providers.is_empty() && !chains.is_empty() {
+            return Err("none of the configured chains could be initialized".into());
         }
         Ok(Self::new(providers))
     }
+}
+
+/// Connects to one chain, retrying a few times. Returns `None` if it stays unavailable.
+async fn connect(chain: &ChainConfig) -> Option<ChainProvider> {
+    const ATTEMPTS: u32 = 3;
+    const TIMEOUT: Duration = Duration::from_secs(20);
+    for attempt in 1..=ATTEMPTS {
+        let _error = match tokio::time::timeout(TIMEOUT, ChainProvider::from_config(chain)).await {
+            Ok(Ok(provider)) => return Some(provider),
+            Ok(Err(e)) => e.to_string(),
+            Err(_) => "timed out".to_string(),
+        };
+        #[cfg(feature = "telemetry")]
+        tracing::error!(chain = %chain.chain_id(), attempt, error = %_error, "Chain unavailable");
+        if attempt < ATTEMPTS {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    }
+    None
 }

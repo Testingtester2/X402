@@ -8,11 +8,13 @@ pub mod eip2612;
 pub mod eip3009;
 pub mod permit2;
 
+use alloy_primitives::Address;
 use alloy_provider::Provider;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use x402_types::chain::ChainProviderOps;
 use x402_types::proto;
+use x402_types::proto::PaymentVerificationError;
 use x402_types::proto::v2;
 use x402_types::scheme::{
     ExtensionKey, X402SchemeFacilitator, X402SchemeFacilitatorBuilder, X402SchemeFacilitatorError,
@@ -37,8 +39,11 @@ where
         provider: P,
         config: Option<serde_json::Value>,
     ) -> Result<Box<dyn X402SchemeFacilitator>, Box<dyn std::error::Error>> {
-        let config: V2Eip155ExactFacilitatorConfig = config
-            .and_then(|config| V2Eip155ExactFacilitatorConfig::deserialize(config).ok())
+        // A config that does not parse must not fall back to the defaults: that would
+        // silently drop the token allowlist.
+        let config = config
+            .map(V2Eip155ExactFacilitatorConfig::deserialize)
+            .transpose()?
             .unwrap_or_default();
         Ok(Box::new(V2Eip155ExactFacilitator::new(provider, config)))
     }
@@ -54,10 +59,28 @@ where
 /// - `eip2612_gas_sponsoring`: Whether to enable EIP-2612 gas-sponsoring extension.
 ///   When enabled, the facilitator supports atomic settlement with EIP-2612 permits,
 ///   allowing the payer to have their gas fees covered by the facilitator.
+/// - `allowed_assets`: If set, only these token contracts are verified and settled.
+///   The facilitator pays the gas, so on expensive chains an arbitrary token contract
+///   is a way to make it burn gas. Unset means any token.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct V2Eip155ExactFacilitatorConfig {
     #[serde(default)]
     pub eip2612_gas_sponsoring: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_assets: Option<Vec<Address>>,
+}
+
+impl V2Eip155ExactFacilitatorConfig {
+    /// Rejects a token that is not on the allowlist, if there is one.
+    pub fn assert_asset_allowed(&self, asset: Address) -> Result<(), PaymentVerificationError> {
+        match &self.allowed_assets {
+            Some(allowed) if !allowed.contains(&asset) => {
+                Err(PaymentVerificationError::AssetMismatch)
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Extra data for the V2 EIP-155 exact scheme facilitator.
@@ -88,16 +111,13 @@ pub struct V2Eip155ExactFacilitatorExtra {
 ///   and [`ChainProviderOps`]
 pub struct V2Eip155ExactFacilitator<P> {
     provider: P,
-    eip2612_gas_sponsoring: bool,
+    config: V2Eip155ExactFacilitatorConfig,
 }
 
 impl<P> V2Eip155ExactFacilitator<P> {
     /// Creates a new V2 EIP-155 exact scheme facilitator with the given provider.
     pub fn new(provider: P, config: V2Eip155ExactFacilitatorConfig) -> Self {
-        Self {
-            provider,
-            eip2612_gas_sponsoring: config.eip2612_gas_sponsoring,
-        }
+        Self { provider, config }
     }
 }
 
@@ -131,6 +151,8 @@ where
                     payment_payload.payload.authorization.from,
                     payment_requirements.pay_to,
                 );
+                self.config
+                    .assert_asset_allowed(payment_requirements.asset.into())?;
                 eip3009::verify_eip3009_payment(
                     &self.provider,
                     &payment_payload,
@@ -152,9 +174,11 @@ where
                         payment_requirements.pay_to,
                     );
                 }
+                self.config
+                    .assert_asset_allowed(payment_requirements.asset.into())?;
                 permit2::verify_permit2_payment(
                     &self.provider,
-                    self.eip2612_gas_sponsoring,
+                    self.config.eip2612_gas_sponsoring,
                     &payment_payload,
                     &payment_requirements,
                 )
@@ -187,6 +211,8 @@ where
                     payment_payload.payload.authorization.from,
                     payment_requirements.pay_to,
                 );
+                self.config
+                    .assert_asset_allowed(payment_requirements.asset.into())?;
                 eip3009::settle_eip3009_payment(
                     &self.provider,
                     &payment_payload,
@@ -208,9 +234,11 @@ where
                         payment_requirements.pay_to,
                     );
                 }
+                self.config
+                    .assert_asset_allowed(payment_requirements.asset.into())?;
                 permit2::settle_permit2_payment(
                     &self.provider,
-                    self.eip2612_gas_sponsoring,
+                    self.config.eip2612_gas_sponsoring,
                     &payment_payload,
                     &payment_requirements,
                 )
@@ -226,7 +254,7 @@ where
         // Conditionally include EIP-2612 gas-sponsoring extension based on config.
         // This tells the client it may include an EIP-2612 permit in the payload,
         // allowing the facilitator to call `settleWithPermit` atomically.
-        if self.eip2612_gas_sponsoring {
+        if self.config.eip2612_gas_sponsoring {
             extensions.push(Eip2612GasSponsoring::EXTENSION_KEY.to_string());
         }
         let extra = V2Eip155ExactFacilitatorExtra {
@@ -249,5 +277,45 @@ where
             extensions,
             signers,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_primitives::address;
+    use serde_json::json;
+
+    const SHIB: Address = address!("0x9Ded28d9EC69F97efd718CE768dc39D78fd014F8");
+    const OTHER: Address = address!("0x1111111111111111111111111111111111111111");
+
+    #[test]
+    fn no_allowlist_accepts_any_asset() {
+        let config = V2Eip155ExactFacilitatorConfig::default();
+        assert!(config.assert_asset_allowed(OTHER).is_ok());
+    }
+
+    #[test]
+    fn allowlist_rejects_other_assets() {
+        // Lowercase on purpose: matching must not depend on checksum casing.
+        let config = V2Eip155ExactFacilitatorConfig::deserialize(json!({
+            "allowed_assets": ["0x9ded28d9ec69f97efd718ce768dc39d78fd014f8"]
+        }))
+        .unwrap();
+        assert!(config.assert_asset_allowed(SHIB).is_ok());
+        assert!(matches!(
+            config.assert_asset_allowed(OTHER),
+            Err(PaymentVerificationError::AssetMismatch)
+        ));
+    }
+
+    #[test]
+    fn misspelled_or_invalid_config_is_an_error() {
+        for bad in [
+            json!({ "allowed_asset": [SHIB] }),
+            json!({ "allowed_assets": ["nope"] }),
+        ] {
+            assert!(V2Eip155ExactFacilitatorConfig::deserialize(bad).is_err());
+        }
     }
 }

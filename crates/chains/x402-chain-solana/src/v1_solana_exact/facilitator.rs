@@ -331,6 +331,12 @@ pub async fn verify_transaction<P: SolanaChainProviderLike>(
     transfer_requirement: &TransferRequirement<'_>,
     config: &V1SolanaExactFacilitatorConfig,
 ) -> Result<VerifyTransferResult, PaymentVerificationError> {
+    if let Some(allowed) = &config.allowed_assets
+        && !allowed.contains(transfer_requirement.asset)
+    {
+        return Err(PaymentVerificationError::AssetMismatch);
+    }
+
     let bytes = Base64Bytes::from(transaction_b64_string.as_bytes())
         .decode()
         .map_err(|e| SolanaExactError::TransactionDecoding(e.to_string()))?;
@@ -535,7 +541,7 @@ pub async fn settle_transaction<P: SolanaChainProviderLike>(
 /// By default, the Phantom Lighthouse program is allowed to support
 /// Phantom wallet users on mainnet.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct V1SolanaExactFacilitatorConfig {
     /// Allow additional instructions beyond the required ones
     /// Default: true (to support Phantom Lighthouse)
@@ -568,6 +574,10 @@ pub struct V1SolanaExactFacilitatorConfig {
     /// Default: true - strongly recommended to keep this enabled
     #[serde(default = "default_require_fee_payer_not_in_instructions")]
     pub require_fee_payer_not_in_instructions: bool,
+
+    /// If set, only these token mints are verified and settled. Unset means any token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_assets: Option<Vec<Address>>,
 }
 
 fn default_allow_additional_instructions() -> bool {
@@ -597,6 +607,7 @@ impl Default for V1SolanaExactFacilitatorConfig {
             allowed_program_ids: default_allowed_program_ids(),
             blocked_program_ids: Vec::new(),
             require_fee_payer_not_in_instructions: default_require_fee_payer_not_in_instructions(),
+            allowed_assets: None,
         }
     }
 }

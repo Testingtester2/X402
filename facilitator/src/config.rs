@@ -79,6 +79,24 @@ pub enum ChainConfig {
     Tron(Box<TronChainConfig>),
 }
 
+impl ChainConfig {
+    /// Returns the CAIP-2 chain ID this configuration is for.
+    pub fn chain_id(&self) -> ChainId {
+        match self {
+            #[cfg(feature = "chain-eip155")]
+            ChainConfig::Eip155(config) => config.chain_id(),
+            #[cfg(feature = "chain-solana")]
+            ChainConfig::Solana(config) => config.chain_id(),
+            #[cfg(feature = "chain-aptos")]
+            ChainConfig::Aptos(config) => config.chain_id(),
+            #[cfg(feature = "chain-tron")]
+            ChainConfig::Tron(config) => config.chain_id(),
+            #[allow(unreachable_patterns)] // For when no chain features enabled
+            _ => unreachable!("ChainConfig variant not enabled in this build"),
+        }
+    }
+}
+
 /// Configuration for chains.
 ///
 /// This is a wrapper around `Vec<ChainConfig>` that provides custom serialization
